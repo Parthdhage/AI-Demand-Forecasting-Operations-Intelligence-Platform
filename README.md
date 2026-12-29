@@ -28,3 +28,7 @@ Use `--method seasonal_naive --season 7` to repeat the last completed weekly cyc
 ## Web demo
 
 Install `python -m pip install -r requirements.txt`, then run `python app.py`. The Flask interface runs the same existing forecast and backtesting functions against the synthetic example or an uploaded CSV. No database, API key or persistent file storage is required. Import this repository in Vercel as a Flask project. Uploads are limited to 1 MB and deleted after reading.
+
+## Interactive showcase
+
+Compare both baselines in the same chart, inspect a specific forecast day, compare rolling-origin MAE, download the example dataset, and export forecast values to CSV. No external service is needed.

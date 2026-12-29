@@ -1,8 +1,9 @@
 """Stateless web demo for the existing daily demand baseline."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import json
-from flask import Flask, render_template, request
+import csv
+from statistics import mean
+from flask import Flask, render_template, request, send_file
 from src.main import read_sales, forecast, seasonal_forecast, multi_horizon_backtest
 
 app = Flask(__name__)
@@ -16,12 +17,22 @@ def build_report(rows, window=7, horizon=7, test_days=14, season=7, method="seas
         raise ValueError("Use at most 10,000 observations.")
     if method not in ("moving_average", "seasonal_naive"):
         raise ValueError("Choose a supported forecast method.")
-    estimates = seasonal_forecast(rows, horizon, season) if method == "seasonal_naive" else forecast(rows, window, horizon)
+    methods = {"seasonal_naive": seasonal_forecast(rows, horizon, season), "moving_average": forecast(rows, window, horizon)}
+    estimates = methods[method]
+    alternative = methods["moving_average" if method == "seasonal_naive" else "seasonal_naive"]
     scores = multi_horizon_backtest(rows, window, horizon, test_days, season)
     return {"forecast": [{"date": day.isoformat(), "quantity": round(value, 3)} for day, value in estimates],
             "scores": [{"lead": int(lead), **metrics} for lead, metrics in scores.items()],
             "history": [{"date": day.isoformat(), "quantity": value} for day, value in rows[-90:]],
-            "observations": len(rows), "method": method}
+            "observations": len(rows), "method": method,
+            "alternative": [{"date": day.isoformat(), "quantity": round(value, 3)} for day, value in alternative],
+            "total": sum(value for _, value in estimates),
+            "average": mean(value for _, value in estimates),
+            "mae": {name: mean(metric[name + "_mae"] for metric in scores.values()) for name in methods}}
+
+@app.get("/sample.csv")
+def sample_csv():
+    return send_file(SAMPLE, as_attachment=True, download_name="sample_daily_sales.csv")
 
 @app.route("/", methods=["GET", "POST"])
 def index():
@@ -42,7 +53,7 @@ def index():
             source = "Bundled synthetic sample"
         report = build_report(rows, **params)
         return render_template("index.html", params=params, report=report, source=source, error=None)
-    except (ValueError, OSError, OverflowError):
+    except (ValueError, OSError, OverflowError, csv.Error):
         return render_template("index.html", params=params, report=None, source=None,
             error="Check that the file has date,quantity columns, consecutive dates, finite nonnegative quantities, and sufficient history for the selected settings."), 400
 
