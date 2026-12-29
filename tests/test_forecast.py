@@ -30,6 +30,14 @@ class ForecastTests(unittest.TestCase):
                 path = Path(temporary) / 'bad.csv'; path.write_text('date,quantity\n2026-01-01,' + value + '\n')
                 with self.assertRaises(ValueError): module.read_sales(path)
 
+    def test_seasonal_model_repeats_last_cycle(self):
+        rows = [(date(2026, 1, 1) + timedelta(days=i), i % 7) for i in range(35)]
+        prediction = module.seasonal_forecast(rows, 9)
+        self.assertEqual([value for _, value in prediction], [0,1,2,3,4,5,6,0,1])
+        result = module.multi_horizon_backtest(rows, 7, 3, 14)
+        self.assertEqual(result['3']['seasonal_naive_mae'], 0)
+        self.assertEqual(result['3']['origins'], 12)
+
     def test_too_little_history_is_explained(self):
         with self.assertRaisesRegex(ValueError, 'observations'): module.backtest([1], 7, 14)
 
