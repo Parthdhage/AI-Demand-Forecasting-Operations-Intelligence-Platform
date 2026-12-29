@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "includeFiles": "{templates/**,data/sample_daily_sales.csv}",
+      "excludeFiles": "{tests/**,docs/**}",
+      "maxDuration": 30
+    }
+  }
+}
